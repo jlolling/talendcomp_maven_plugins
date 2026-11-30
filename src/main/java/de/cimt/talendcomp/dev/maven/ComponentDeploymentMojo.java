@@ -40,7 +40,8 @@ import de.cimt.talendcomp.dev.JETFileChecker;
  * Mojo steering the whole build process for a JET based component
  * @author dkoch, jlolling
  */
-@Mojo(name = "component", requiresDependencyResolution = ResolutionScope.COMPILE, defaultPhase = LifecyclePhase.PACKAGE)
+// COMPILE_PLUS_RUNTIME: dependencies with scope runtime are needed in the job too (e.g. grpc-protobuf-lite of grpc-protobuf)
+@Mojo(name = "component", requiresDependencyResolution = ResolutionScope.COMPILE_PLUS_RUNTIME, defaultPhase = LifecyclePhase.PACKAGE)
 @Execute(goal = "component", phase = LifecyclePhase.PACKAGE)
 public class ComponentDeploymentMojo extends AbstractMojo {
 
@@ -93,7 +94,9 @@ public class ComponentDeploymentMojo extends AbstractMojo {
     private String talendLibrariesVersion;
     
     /**
-     * Comma separated list of scopes to be excluded. Default to compile, test, system, provided
+     * Comma separated list of scopes to be excluded. Default: system, test, provided.
+     * Dependencies with scope compile and runtime are added to the component.
+     * Add runtime to the list to get the behavior of versions before 4.1 (compile scope only).
      */
     @Parameter(defaultValue = "system,test,provided")
     private String excludeScopes;

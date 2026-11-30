@@ -20,7 +20,7 @@ If you leaf out the tag **copyFromSourceBaseDir** the plugin will use the path `
 <plugin>
 	<groupId>de.cimt.talendcomp</groupId>
 	<artifactId>cimt-talendcomp-maven-plugin</artifactId>
-	<version>4.0</version>
+	<version>4.1</version>
 	<configuration>
 		<checkMessageProperties>true</checkMessageProperties>
 		<copyFromSourceBaseDir>src/talend_component/</copyFromSourceBaseDir> <!-- better do not use tag instead put the actual components sources in src/main/components/ -->
@@ -62,6 +62,16 @@ The parameter `componentReleaseDate` will be filled with the current date if it 
 The parameter `noJars` prevents the plugin from adding jar files and adding IMPORT tags. This is useful if you have multiple components depending from another component which carries all libraries.
 
 If some components needs dedicated jars and other don't you can use the `jarExcludePattern` to exclude with regex expressions jars from being used with the current executed component.
+
+The plugin adds all project dependencies to the component except those with a scope listed in `excludeScopes` (default: `system,test,provided`).
+Since version 4.1 this includes dependencies with scope `runtime`. Libraries often need their runtime dependencies in the job, e.g. `grpc-protobuf` needs `grpc-protobuf-lite`; before 4.1 these jars were missing and the job failed with a `NoClassDefFoundError`.
+To get the behavior of earlier versions (scope `compile` only), add `runtime` to the list:
+
+```xml
+<excludeScopes>system,test,provided,runtime</excludeScopes>
+```
+
+Use the scope `provided` for libraries the Talend job runtime already has (e.g. `log4j-api`), so the component does not ship its own copy.
 
 This is a typical maven log output:
 ```
