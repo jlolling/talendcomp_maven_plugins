@@ -136,4 +136,4 @@ Example:
   </CODEGENERATION>  
 ```
 
-This plugin is available via [Maven Central](https://central.sonatype.com/artifact/de.cimt.talendcomp/cimt-talendcomp-maven-plugin) since 2018-07-20 and update at 2024-10-14
+This plugin is available via [Maven Central](https://central.sonatype.com/artifact/de.cimt.talendcomp/cimt-talendcomp-maven-plugin) since 2018-07-20 and update at 2026-11-30
