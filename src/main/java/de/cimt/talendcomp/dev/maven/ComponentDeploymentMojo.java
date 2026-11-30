@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Jan Lolling jan.lolling@gmail.com
+ * Copyright 2024-2026 Jan Lolling jan.lolling@gmail.com
  * 
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
