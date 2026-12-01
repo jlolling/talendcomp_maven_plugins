@@ -1,7 +1,7 @@
 # Maven plugin to setup a Talend component
 
-This plugin is bound to the phase `install` (since version 4.1, before it was `package`). Build a component project with `mvn install` (or `mvn clean install`); `mvn package` does not set up the components anymore.
-The goal runs once per component after the project jar is built and tested; it does not fork an own lifecycle anymore (up to version 4.0 the whole build up to `package` ran again for every component).
+This plugin is bound to the phase `install` (since version 5.0, before it was `package`). Build a component project with `mvn install` (or `mvn clean install`); `mvn package` does not set up the components anymore.
+The goal runs once per component after the project jar is built and tested; it does not fork an own lifecycle anymore (up to version 4.1 the whole build up to `package` ran again for every component).
 
 The plugin performes for a talend component following tasks:
 * can copy the resources of an component from a source dir to a target dir before starting the processing
@@ -23,7 +23,7 @@ If you leaf out the tag **copyFromSourceBaseDir** the plugin will use the path `
 <plugin>
 	<groupId>de.cimt.talendcomp</groupId>
 	<artifactId>cimt-talendcomp-maven-plugin</artifactId>
-	<version>4.1</version>
+	<version>5.0</version>
 	<configuration>
 		<checkMessageProperties>true</checkMessageProperties>
 		<useTalendLibrariesMavenLocation>false</useTalendLibrariesMavenLocation> <!-- attribute to prevent org.talend.libraries location -->
@@ -139,4 +139,4 @@ Example:
   </CODEGENERATION>  
 ```
 
-This plugin is available via [Maven Central](https://central.sonatype.com/artifact/de.cimt.talendcomp/cimt-talendcomp-maven-plugin) since 2018-07-20 and update at 2026-11-30
+This plugin is available via [Maven Central](https://central.sonatype.com/artifact/de.cimt.talendcomp/cimt-talendcomp-maven-plugin) since 2018-07-20 and update at 2026-12-01
