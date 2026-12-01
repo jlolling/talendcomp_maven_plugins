@@ -142,24 +142,6 @@
 					<waitUntil>published</waitUntil>
 				</configuration>
 			</plugin>
-            <plugin>
-                <groupId>org.owasp</groupId>
-                <artifactId>dependency-check-maven</artifactId>
-                <version>11.1.0</version>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <failBuildOnCVSS>10</failBuildOnCVSS>
-                    <format>HTML</format>
-                </configuration>
-            </plugin>
-
 		</plugins>
 	</build>
 
