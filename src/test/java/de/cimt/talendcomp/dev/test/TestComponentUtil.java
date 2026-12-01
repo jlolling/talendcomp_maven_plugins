@@ -18,17 +18,54 @@ package de.cimt.talendcomp.dev.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.stream.Stream;
+
+import org.junit.Before;
 import org.junit.Test;
 
 import de.cimt.talendcomp.dev.ComponentUtil;
 
 public class TestComponentUtil {
-	
+
+	private static final Path SOURCE_COMPONENTS_DIR = Paths.get("src/test/components");
+	// the test changes the component files (release date, IMPORTs, jars), therefore it works on a copy in target
+	private static final Path TEST_COMPONENTS_DIR = Paths.get("target/test-components");
+
+	@Before
+	public void copyComponents() throws IOException {
+		deleteRecursively(TEST_COMPONENTS_DIR);
+		try (Stream<Path> paths = Files.walk(SOURCE_COMPONENTS_DIR)) {
+			for (Path source : (Iterable<Path>) paths::iterator) {
+				Path target = TEST_COMPONENTS_DIR.resolve(SOURCE_COMPONENTS_DIR.relativize(source));
+				if (Files.isDirectory(source)) {
+					Files.createDirectories(target);
+				} else {
+					Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+				}
+			}
+		}
+	}
+
+	private static void deleteRecursively(Path dir) throws IOException {
+		if (Files.exists(dir)) {
+			try (Stream<Path> paths = Files.walk(dir)) {
+				paths.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+			}
+		}
+	}
+
 	@Test
 	public void testReadAndWrite() throws Exception {
 		ComponentUtil util = new ComponentUtil();
 		util.addJarFile("src/test/resources/jlo-talendcomp-json-13.2.jar", "de.jlo.talendcomp", "jlo-talendcomp-json", "13.2");
-		util.setComponentBaseDir("src/test/components/");
+		util.setComponentBaseDir(TEST_COMPONENTS_DIR.toString() + "/");
 		util.setComponentName("tTest");
 		util.setComponentVersion("1.0");
 		util.setUseTalendLibrariesMavenLocation(false);
