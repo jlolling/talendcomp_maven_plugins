@@ -26,7 +26,6 @@ import org.apache.maven.artifact.Artifact;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
-import org.apache.maven.plugins.annotations.Execute;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -41,8 +40,9 @@ import de.cimt.talendcomp.dev.JETFileChecker;
  * @author dkoch, jlolling
  */
 // COMPILE_PLUS_RUNTIME: dependencies with scope runtime are needed in the job too (e.g. grpc-protobuf-lite of grpc-protobuf)
-@Mojo(name = "component", requiresDependencyResolution = ResolutionScope.COMPILE_PLUS_RUNTIME, defaultPhase = LifecyclePhase.PACKAGE)
-@Execute(goal = "component", phase = LifecyclePhase.PACKAGE)
+// bound to the phase install: it runs once after the project jar is built (package) and tested,
+// without forking an own lifecycle for every component execution
+@Mojo(name = "component", requiresDependencyResolution = ResolutionScope.COMPILE_PLUS_RUNTIME, defaultPhase = LifecyclePhase.INSTALL)
 public class ComponentDeploymentMojo extends AbstractMojo {
 
     @Parameter
@@ -166,7 +166,7 @@ public class ComponentDeploymentMojo extends AbstractMojo {
                     if (!project.getPackaging().equalsIgnoreCase("jar")) {
                         getLog().warn("No local jar is created!");
                     } else {
-                        throw new MojoExecutionException("failed to create jar file.");
+                        throw new MojoExecutionException("The project jar file does not exist. Run the build with the lifecycle phase install (mvn install) instead of calling the goal component directly.");
                     }
                 }
             }
