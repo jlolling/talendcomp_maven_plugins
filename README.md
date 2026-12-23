@@ -14,6 +14,9 @@ The plugin performes for a talend component following tasks:
 * Checks the JET files for inconsistency of JET code marks (<% , %>) - per default this check is enabled
 * Can now setup the module maven location in the native maven way instead of the terrible org.talend.libraries maven location. Please set the tag useTalendLibrariesMavenLocation to false. It works since Talend version 8!
 
+## Compatibility
+Components built with this plugin work in Talend Studio and in [Talaxie](https://talaxie.github.io/) ([talaxie.deilink.fr](https://talaxie.deilink.fr)), the open source alternative to Talend Studio.
+
 To use it in your own Talend component project use this plugin configuration. You can set configuration parameters in context of an execution of in for all executions.
 If you have more than one component in your project, use multiple executions, this example assumes 2 components. It is helpful to use the component name as id
 
