@@ -55,6 +55,12 @@ public class ComponentDeploymentMojo extends AbstractMojo {
     @Parameter
     private String studioUserComponentFolder;
 
+    /**
+     * Folder that contains the component source folders.
+     * @deprecated since 5.2.1: keep the component sources in the default folder src/main/components/ and do not configure this parameter.
+     * A folder outside the project or equal to the target folder breaks the release date and the clean up of the target.
+     */
+    @Deprecated
     @Parameter(defaultValue = "${project.basedir}/src/main/components/")
     private String copyFromSourceBaseDir;
     

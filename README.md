@@ -22,6 +22,8 @@ If you have more than one component in your project, use multiple executions, th
 
 If you leaf out the tag **copyFromSourceBaseDir** the plugin will use the path ```src/main/components``` for the component JET code sources and if you leaf out the tag **componentBaseDir** the plugin will use the path ```target/components``` for the final component files. I highly recommend do not use them anymore!
 
+Since version 5.2.1 the parameter **copyFromSourceBaseDir** is deprecated: Maven warns if a pom configures it. Move the component sources to `src/main/components/<componentName>` and remove the parameter. It will be removed in a future major version.
+
 ```xml
 <plugin>
 	<groupId>de.cimt.talendcomp</groupId>

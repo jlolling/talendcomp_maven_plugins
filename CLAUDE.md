@@ -29,7 +29,7 @@ Every component project in the workspace uses it. A change in behavior affects a
 
 Sources for 3 and 4: the component folder in `copyFromSourceBaseDir`, the project's compile source roots and resource folders, and `pom.xml`. Test sources do not count.
 The date must be computed before `copyResources()`, because copying gives the files in `target` new modification dates.
-Known limits: if source and target folder are the same (legacy `copyFromSourceBaseDir`), the plugin rewrites `_java.xml` on every build, so the sources are always dirty and the date is the last build.
+Known limits: if source and target folder are the same (legacy `copyFromSourceBaseDir`, deprecated since 5.2.1), the plugin rewrites `_java.xml` on every build, so the sources are always dirty and the date is the last build.
 Ignored names are matched against the name of a file or folder only, never the absolute path (before 5.2.1 the unescaped regex `.svn|.git|.DS_Store|.class` was searched in the absolute path, so a folder like `e2e-git` anywhere above the project excluded every file).
 
 ## Build and test
