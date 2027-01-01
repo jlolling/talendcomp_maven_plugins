@@ -26,7 +26,7 @@ If you leaf out the tag **copyFromSourceBaseDir** the plugin will use the path `
 <plugin>
 	<groupId>de.cimt.talendcomp</groupId>
 	<artifactId>cimt-talendcomp-maven-plugin</artifactId>
-	<version>5.0</version>
+	<version>5.1</version>
 	<configuration>
 		<checkMessageProperties>true</checkMessageProperties>
 		<useTalendLibrariesMavenLocation>false</useTalendLibrariesMavenLocation> <!-- attribute to prevent org.talend.libraries location -->
@@ -62,7 +62,11 @@ Only the configuration parameter `componentName` is mandatory.
 
 The other parameters will be filled with default values (the current values here).
 
-The parameter `componentReleaseDate` will be filled with the current date if it is missing.
+If the parameter `componentReleaseDate` is missing, the release date is (since version 5.1) the latest modification date of the source files of the component:
+its folder in `copyFromSourceBaseDir` (default `src/main/components/<componentName>`), the main source and resource folders of the project (`src/main/java`, `src/main/resources`) and the `pom.xml`.
+Jar files and `.svn`, `.git`, `.DS_Store`, `.class` files do not count. A rebuild without changes keeps the release date.
+Note: a fresh `git clone` or checkout sets the modification date of the checked out files to the current date.
+With `<releaseDateFromSources>false</releaseDateFromSources>` the release date is the current date (behavior before 5.1). Since version 5.1 the plugin needs Java 17.
 
 The parameter `noJars` prevents the plugin from adding jar files and adding IMPORT tags. This is useful if you have multiple components depending from another component which carries all libraries.
 

@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -62,7 +63,14 @@ public class ComponentDeploymentMojo extends AbstractMojo {
     
     @Parameter
     private String componentReleaseDate;
-    
+
+    /**
+     * If componentReleaseDate is not set: true uses the latest modification date of the sources
+     * (component folder, main source and resource folders, pom.xml), false uses the current date.
+     */
+    @Parameter(defaultValue = "true")
+    private boolean releaseDateFromSources;
+
     @Parameter(defaultValue = "${project}", readonly = true)
     private MavenProject project;
     
@@ -123,6 +131,39 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         }
     }
 
+    private File resolveProjectPath(String path) {
+        File f = new File(path);
+        if (f.isAbsolute() == false) {
+            f = new File(project.getBasedir(), path);
+        }
+        return f;
+    }
+
+    /**
+     * Release date = latest modification date of the files the component is made of:
+     * its folder in copyFromSourceBaseDir, the main sources and resources of the project jar and the pom.xml.
+     * Must run before the resources are copied, because copying sets new modification dates in the target.
+     */
+    private void setupReleaseDateFromSources(ComponentUtil util) {
+        List<File> sources = new ArrayList<File>();
+        sources.add(new File(resolveProjectPath(copyFromSourceBaseDir), componentName));
+        for (Object root : project.getCompileSourceRoots()) {
+            sources.add(resolveProjectPath(String.valueOf(root)));
+        }
+        for (Object res : project.getResources()) {
+            sources.add(resolveProjectPath(((Resource) res).getDirectory()));
+        }
+        if (project.getFile() != null) {
+            sources.add(project.getFile());
+        }
+        String date = util.setupReleaseDateFromSources(sources);
+        if (date != null) {
+            getLog().info("Release date from the latest modified source file: " + date);
+        } else {
+            getLog().info("No source files found, release date is the current date.");
+        }
+    }
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (componentName == null) {
@@ -145,6 +186,10 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         util.setComponentName(componentName);
         util.setComponentVersion(componentVersion);
         util.setComponentReleaseDate(componentReleaseDate);
+        if (addReleaseLabel && releaseDateFromSources
+                && (componentReleaseDate == null || componentReleaseDate.trim().isEmpty())) {
+            setupReleaseDateFromSources(util);
+        }
         if (noJars == false) {
             getLog().info("Check dependencies and collect artifact jar files...");
             if (jarExcludePattern != null && jarExcludePattern.trim().isEmpty() == false) {
