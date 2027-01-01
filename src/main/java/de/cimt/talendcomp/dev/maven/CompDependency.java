@@ -21,7 +21,6 @@ import java.util.Objects;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.ArtifactUtils;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  *
@@ -121,7 +120,7 @@ public class CompDependency   {
     public static String cleanToBeTokenizedString( String str )
     {
         String ret = "";
-        if ( !StringUtils.isEmpty( str ) )
+        if ( str != null && !str.isEmpty() )
         {
             // remove initial and ending spaces, plus all spaces next to commas
             ret = str.trim().replaceAll( "[\\s]*,[\\s]*", "," );

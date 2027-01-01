@@ -55,6 +55,12 @@ public class ComponentDeploymentMojo extends AbstractMojo {
     @Parameter
     private String studioUserComponentFolder;
 
+    /**
+     * Folder that contains the component source folders.
+     * @deprecated since 5.2.1: keep the component sources in the default folder src/main/components/ and do not configure this parameter.
+     * A folder outside the project or equal to the target folder breaks the release date and the clean up of the target.
+     */
+    @Deprecated
     @Parameter(defaultValue = "${project.basedir}/src/main/components/")
     private String copyFromSourceBaseDir;
     
@@ -172,11 +178,11 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         }
         List<File> sources = new ArrayList<File>();
         sources.add(new File(resolveProjectPath(copyFromSourceBaseDir), componentName));
-        for (Object root : project.getCompileSourceRoots()) {
-            sources.add(resolveProjectPath(String.valueOf(root)));
+        for (String root : project.getCompileSourceRoots()) {
+            sources.add(resolveProjectPath(root));
         }
-        for (Object res : project.getResources()) {
-            sources.add(resolveProjectPath(((Resource) res).getDirectory()));
+        for (Resource res : project.getResources()) {
+            sources.add(resolveProjectPath(res.getDirectory()));
         }
         if (project.getFile() != null) {
             sources.add(project.getFile());
@@ -198,10 +204,12 @@ public class ComponentDeploymentMojo extends AbstractMojo {
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
-        if (componentName == null) {
+        if (componentName == null || componentName.trim().isEmpty()) {
             throw new MojoFailureException("componentName is not set!");
         }
-        if (componentBaseDir == null) { // TODO: not sure but null is not possible because of default, or? How about exists?
+        // null if configured as empty element (the default does not apply then),
+        // a not existing folder is created in copyResources (which fails if it cannot be created)
+        if (componentBaseDir == null || componentBaseDir.trim().isEmpty()) {
             throw new MojoFailureException("componentBaseDir is not set!");
         }
         getLog().info("############ Setup component: " + componentName + " with base dir: " + componentBaseDir);
@@ -214,7 +222,8 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         if (baseDir.isAbsolute() == false) {
         	baseDir = new File(project.getBasedir(), componentBaseDir);
         }
-        util.setComponentBaseDir(componentBaseDir);
+        // a relative path is relative to the project, not to the current directory of the Maven process
+        util.setComponentBaseDir(baseDir.getAbsolutePath());
         util.setComponentName(componentName);
         util.setComponentVersion(componentVersion);
         util.setComponentReleaseDate(componentReleaseDate);
@@ -362,14 +371,17 @@ public class ComponentDeploymentMojo extends AbstractMojo {
             }
         }
         if (checkJetFiles) {
-            File sourceDir = new File(copyFromSourceBaseDir, componentName);
-            if (sourceDir.isAbsolute() == false) {
-                sourceDir = new File(project.getBasedir().getAbsolutePath(), copyFromSourceBaseDir);
-            }
+            // the component folder: a relative copyFromSourceBaseDir is relative to the project
+            // (before 5.2.1 the component name was missing then and no JET file was checked)
+            File sourceDir = new File(resolveProjectPath(copyFromSourceBaseDir), componentName);
             getLog().info("Check JET files from component dir: " + sourceDir.getAbsolutePath());
         	JETFileChecker checker = new JETFileChecker(sourceDir.getAbsolutePath());
         	try {
         		File[] jetFiles = checker.listJetFiles();
+        		if (jetFiles == null || jetFiles.length == 0) {
+        			getLog().info("    no JET files found.");
+        			jetFiles = new File[0];
+        		}
         		for (File jetFile : jetFiles) {
         			getLog().info("    check file: " + jetFile);
         			String checkResult = checker.checkJetFile(jetFile);

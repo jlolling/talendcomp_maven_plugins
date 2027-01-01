@@ -11,7 +11,7 @@ The plugin performes for a talend component following tasks:
 * Setup the component version according to the project version
 * Checks the message properties (only the default) if all necessary message keys exist.
 * Checks the messages if the LONG_NAME property is present - needed to show a meaningful tool-tip for the component in the palette.
-* Checks the JET files for inconsistency of JET code marks (<% , %>) - per default this check is enabled
+* Checks the JET files for inconsistency of JET code marks (<% , %>) - per default this check is enabled. Before version 5.2.1 the check found no files if `copyFromSourceBaseDir` was a relative path (it looked into the parent folder of the component).
 * Can now setup the module maven location in the native maven way instead of the terrible org.talend.libraries maven location. Please set the tag useTalendLibrariesMavenLocation to false. It works since Talend version 8!
 
 ## Compatibility
@@ -22,11 +22,13 @@ If you have more than one component in your project, use multiple executions, th
 
 If you leaf out the tag **copyFromSourceBaseDir** the plugin will use the path ```src/main/components``` for the component JET code sources and if you leaf out the tag **componentBaseDir** the plugin will use the path ```target/components``` for the final component files. I highly recommend do not use them anymore!
 
+Since version 5.2.1 the parameter **copyFromSourceBaseDir** is deprecated: Maven warns if a pom configures it. Move the component sources to `src/main/components/<componentName>` and remove the parameter. It will be removed in a future major version.
+
 ```xml
 <plugin>
 	<groupId>de.cimt.talendcomp</groupId>
 	<artifactId>cimt-talendcomp-maven-plugin</artifactId>
-	<version>5.2</version>
+	<version>5.2.1</version>
 	<configuration>
 		<checkMessageProperties>true</checkMessageProperties>
 		<useTalendLibrariesMavenLocation>false</useTalendLibrariesMavenLocation> <!-- attribute to prevent org.talend.libraries location -->
@@ -65,10 +67,14 @@ The other parameters will be filled with default values (the current values here
 The release date of the component (`RELEASE_DATE` and the release label) is, in this order:
 1. the parameter `componentReleaseDate` (format `yyyyMMdd`), if set,
 2. since version 5.2: the Maven property `project.build.outputTimestamp` (reproducible builds, e.g. `<project.build.outputTimestamp>2026-12-15T10:00:00Z</project.build.outputTimestamp>`, set at release time by the `maven-release-plugin`), if the project sets it. Accepted are an ISO 8601 date time (the date is taken as written) or seconds since the epoch. The default of the super POM since Maven 3.10 (`1980-02-01T00:00:00Z`) does not count.
-3. since version 5.2: the date of the last git commit that changed the sources of the component: its folder in `copyFromSourceBaseDir` (default `src/main/components/<componentName>`), the main source and resource folders of the project (`src/main/java`, `src/main/resources`) and the `pom.xml`. It is not used if these sources have uncommitted changes (untracked or changed jar files do not count), if the project is not in a git work tree or git is not installed. With `<releaseDateFromGit>false</releaseDateFromGit>` this step is skipped.
-4. since version 5.1: the latest modification date of the same source files. Jar files and `.svn`, `.git`, `.DS_Store`, `.class` files do not count. A rebuild without changes keeps the release date.
+3. since version 5.2: the date of the last git commit that changed the sources of the component: its folder in `copyFromSourceBaseDir` (default `src/main/components/<componentName>`), the main source and resource folders of the project (`src/main/java`, `src/main/resources`) and the `pom.xml`. It is not used if these sources have uncommitted changes (untracked or changed jar files do not count), if the project is not in a git work tree, if git is not installed or (since version 5.2.1) if the repository is a shallow clone (e.g. CI with fetch depth 1: the history is cut, the date of the last fetched commit would be wrong). With `<releaseDateFromGit>false</releaseDateFromGit>` this step is skipped.
+4. since version 5.1: the latest modification date of the same source files. Jar files and the ignored files (see below) do not count. A rebuild without changes keeps the release date.
 Note: a fresh `git clone` or checkout sets the modification date of the checked out files to the current date (step 3 avoids this).
 5. the current date.
+
+Ignored files are never copied into the component and do not count for the release date: `.svn`, `.git`, names starting with `.git` (e.g. `.gitignore`), `.DS_Store` and `*.class`. Since version 5.2.1 only the name of the file or folder is compared. Before, the pattern was searched in the whole path, so a folder like `e2e-git` or `myclass` anywhere in the path excluded all files.
+
+Since version 5.2.1 sub folders of the component folder are copied (into `componentBaseDir` and into `studioUserComponentFolder`), and sub folders left by a former build are removed from the target. Before, a sub folder let the build fail. A relative `componentBaseDir` is relative to the project folder (before 5.2.1: to the current directory of the Maven process).
 
 With `<releaseDateFromSources>false</releaseDateFromSources>` the steps 3 and 4 are skipped and the release date is the current date unless set by step 1 or 2 (behavior before 5.1). Since version 5.1 the plugin needs Java 17.
 

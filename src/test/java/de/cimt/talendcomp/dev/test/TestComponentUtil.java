@@ -16,6 +16,7 @@
 package de.cimt.talendcomp.dev.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -89,6 +90,42 @@ public class TestComponentUtil {
 		assertEquals("20170106", util2.setupReleaseDateFromSources(Arrays.asList(compDir.toFile())));
 		// no files: no date
 		assertNull(new ComponentUtil().setupReleaseDateFromSources(Arrays.asList(new File("does-not-exist"))));
+	}
+
+	@Test
+	public void testIgnoredFileNames() throws Exception {
+		assertTrue(ComponentUtil.isIgnoredFileName(".svn"));
+		assertTrue(ComponentUtil.isIgnoredFileName(".git"));
+		assertTrue(ComponentUtil.isIgnoredFileName(".gitignore"));
+		assertTrue(ComponentUtil.isIgnoredFileName(".DS_Store"));
+		assertTrue(ComponentUtil.isIgnoredFileName("Dummy.class"));
+		// only the name counts, no regex wildcard for the dot
+		assertFalse(ComponentUtil.isIgnoredFileName("e2e-git"));
+		assertFalse(ComponentUtil.isIgnoredFileName("xclass"));
+		assertFalse(ComponentUtil.isIgnoredFileName("my.svn.txt"));
+		assertFalse(ComponentUtil.isIgnoredFileName("tTest_java.xml"));
+		assertTrue(ComponentUtil.isIgnoredPath("src/main/components/tTest/.DS_Store"));
+		assertTrue(ComponentUtil.isIgnoredPath("src\\main\\.svn\\entries"));
+		assertFalse(ComponentUtil.isIgnoredPath("e2e-git/xclass/tTest_java.xml"));
+	}
+
+	@Test
+	public void testCopyResourcesBelowFolderLikeIgnorePattern() throws Exception {
+		// folder names containing "git" or "class" must not exclude the component files
+		Path base = Paths.get("target/e2e-git/xclass").toAbsolutePath();
+		deleteRecursively(Paths.get("target/e2e-git"));
+		Path compDir = base.resolve("src/tTest");
+		Files.createDirectories(compDir);
+		Files.copy(TEST_COMPONENTS_DIR.resolve("tTest/tTest_java.xml"), compDir.resolve("tTest_java.xml"));
+		Files.write(compDir.resolve(".DS_Store"), new byte[] {1});
+		ComponentUtil util = new ComponentUtil();
+		util.setComponentName("tTest");
+		util.setComponentSourceBaseDir(base.resolve("src").toString());
+		util.setComponentBaseDir(base.resolve("target").toString());
+		assertEquals(1, util.copyResources());
+		assertTrue(Files.exists(base.resolve("target/tTest/tTest_java.xml")));
+		assertFalse(Files.exists(base.resolve("target/tTest/.DS_Store")));
+		assertTrue(new ComponentUtil().setupReleaseDateFromSources(Arrays.asList(compDir.toFile())) != null);
 	}
 
 	@Test
@@ -183,6 +220,59 @@ public class TestComponentUtil {
 		}
 		// no existing sources
 		assertNull(new ComponentUtil().setupReleaseDateFromGit(dir, Arrays.asList(new File("does-not-exist"))));
+		// shallow clone: the history is cut, the commit date is not used
+		Files.delete(compDir.resolve("new.txt"));
+		Path shallow = Paths.get("target/git-test-shallow").toAbsolutePath();
+		deleteRecursively(shallow);
+		git(repo.getParent().toFile(), "clone", "-q", "--depth", "1", repo.toUri().toString(), shallow.toString());
+		assertNull(new ComponentUtil().setupReleaseDateFromGit(shallow.toFile(),
+				Arrays.asList(shallow.resolve("pom.xml").toFile())));
+		// the full clone gives the date
+		assertEquals("20250310", new ComponentUtil().setupReleaseDateFromGit(dir, Arrays.asList(pom.toFile())));
+	}
+
+	@Test
+	public void testCopyResourcesWithSubFolders() throws Exception {
+		Path base = Paths.get("target/subfolder-test").toAbsolutePath();
+		deleteRecursively(base);
+		Path compDir = base.resolve("src/tTest");
+		Files.createDirectories(compDir.resolve("lib/nested"));
+		Files.copy(TEST_COMPONENTS_DIR.resolve("tTest/tTest_java.xml"), compDir.resolve("tTest_java.xml"));
+		Files.write(compDir.resolve("lib/a.txt"), "a".getBytes());
+		Files.write(compDir.resolve("lib/nested/b.txt"), "b".getBytes());
+		Files.write(compDir.resolve("lib/.DS_Store"), new byte[] {1});
+		// a former build left an old sub folder in the target: it must be removed
+		Path targetComp = base.resolve("target/tTest");
+		Files.createDirectories(targetComp.resolve("old/deeper"));
+		Files.write(targetComp.resolve("old/deeper/old.txt"), "old".getBytes());
+		// a symbolic link in the target is removed as link, its target stays
+		Path outside = base.resolve("outside");
+		Files.createDirectories(outside);
+		Files.write(outside.resolve("keep.txt"), "keep".getBytes());
+		Files.createSymbolicLink(targetComp.resolve("link"), outside);
+		ComponentUtil util = new ComponentUtil();
+		util.setComponentName("tTest");
+		util.setComponentSourceBaseDir(base.resolve("src").toString());
+		util.setComponentBaseDir(base.resolve("target").toString());
+		assertEquals(3, util.copyResources());
+		assertTrue(Files.exists(targetComp.resolve("tTest_java.xml")));
+		assertTrue(Files.exists(targetComp.resolve("lib/a.txt")));
+		assertTrue(Files.exists(targetComp.resolve("lib/nested/b.txt")));
+		assertFalse(Files.exists(targetComp.resolve("lib/.DS_Store")));
+		assertFalse(Files.exists(targetComp.resolve("old")));
+		assertFalse(Files.exists(targetComp.resolve("link"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
+		assertTrue(Files.exists(outside.resolve("keep.txt")));
+		// copy to the Studio folder with sub folders
+		Path studio = base.resolve("studio");
+		assertEquals(3, util.copyComponentFilesToStudio(studio.toString()));
+		assertTrue(Files.exists(studio.resolve("tTest/lib/nested/b.txt")));
+		// source and target are the same folder, given relative and absolute: nothing is cleaned or copied
+		ComponentUtil same = new ComponentUtil();
+		same.setComponentName("tTest");
+		same.setComponentSourceBaseDir(base.resolve("src").toString());
+		same.setComponentBaseDir(Paths.get("").toAbsolutePath().relativize(base.resolve("src")).toString());
+		assertEquals(-1, same.copyResources());
+		assertTrue(Files.exists(compDir.resolve("lib/nested/b.txt")));
 	}
 
 	@Test
