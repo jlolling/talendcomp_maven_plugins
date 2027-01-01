@@ -26,7 +26,7 @@ If you leaf out the tag **copyFromSourceBaseDir** the plugin will use the path `
 <plugin>
 	<groupId>de.cimt.talendcomp</groupId>
 	<artifactId>cimt-talendcomp-maven-plugin</artifactId>
-	<version>5.1</version>
+	<version>5.2</version>
 	<configuration>
 		<checkMessageProperties>true</checkMessageProperties>
 		<useTalendLibrariesMavenLocation>false</useTalendLibrariesMavenLocation> <!-- attribute to prevent org.talend.libraries location -->
@@ -62,11 +62,15 @@ Only the configuration parameter `componentName` is mandatory.
 
 The other parameters will be filled with default values (the current values here).
 
-If the parameter `componentReleaseDate` is missing, the release date is (since version 5.1) the latest modification date of the source files of the component:
-its folder in `copyFromSourceBaseDir` (default `src/main/components/<componentName>`), the main source and resource folders of the project (`src/main/java`, `src/main/resources`) and the `pom.xml`.
-Jar files and `.svn`, `.git`, `.DS_Store`, `.class` files do not count. A rebuild without changes keeps the release date.
-Note: a fresh `git clone` or checkout sets the modification date of the checked out files to the current date.
-With `<releaseDateFromSources>false</releaseDateFromSources>` the release date is the current date (behavior before 5.1). Since version 5.1 the plugin needs Java 17.
+The release date of the component (`RELEASE_DATE` and the release label) is, in this order:
+1. the parameter `componentReleaseDate` (format `yyyyMMdd`), if set,
+2. since version 5.2: the Maven property `project.build.outputTimestamp` (reproducible builds, e.g. `<project.build.outputTimestamp>2026-12-15T10:00:00Z</project.build.outputTimestamp>`, set at release time by the `maven-release-plugin`), if the project sets it. Accepted are an ISO 8601 date time (the date is taken as written) or seconds since the epoch. The default of the super POM since Maven 3.10 (`1980-02-01T00:00:00Z`) does not count.
+3. since version 5.2: the date of the last git commit that changed the sources of the component: its folder in `copyFromSourceBaseDir` (default `src/main/components/<componentName>`), the main source and resource folders of the project (`src/main/java`, `src/main/resources`) and the `pom.xml`. It is not used if these sources have uncommitted changes (untracked or changed jar files do not count), if the project is not in a git work tree or git is not installed. With `<releaseDateFromGit>false</releaseDateFromGit>` this step is skipped.
+4. since version 5.1: the latest modification date of the same source files. Jar files and `.svn`, `.git`, `.DS_Store`, `.class` files do not count. A rebuild without changes keeps the release date.
+Note: a fresh `git clone` or checkout sets the modification date of the checked out files to the current date (step 3 avoids this).
+5. the current date.
+
+With `<releaseDateFromSources>false</releaseDateFromSources>` the steps 3 and 4 are skipped and the release date is the current date unless set by step 1 or 2 (behavior before 5.1). Since version 5.1 the plugin needs Java 17.
 
 The parameter `noJars` prevents the plugin from adding jar files and adding IMPORT tags. This is useful if you have multiple components depending from another component which carries all libraries.
 

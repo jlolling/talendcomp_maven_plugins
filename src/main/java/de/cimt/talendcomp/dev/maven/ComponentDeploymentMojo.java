@@ -65,11 +65,26 @@ public class ComponentDeploymentMojo extends AbstractMojo {
     private String componentReleaseDate;
 
     /**
-     * If componentReleaseDate is not set: true uses the latest modification date of the sources
-     * (component folder, main source and resource folders, pom.xml), false uses the current date.
+     * If componentReleaseDate and project.build.outputTimestamp are not set: true uses the date of the last git commit
+     * of the sources (component folder, main source and resource folders, pom.xml) or their latest modification date,
+     * false uses the current date.
      */
     @Parameter(defaultValue = "true")
     private boolean releaseDateFromSources;
+
+    /**
+     * Since 5.2: if releaseDateFromSources is true, use the date of the last git commit of the sources
+     * (unless they have uncommitted changes). false uses only the modification dates of the files.
+     */
+    @Parameter(defaultValue = "true")
+    private boolean releaseDateFromGit;
+
+    /**
+     * Since 5.2: the Maven property for reproducible builds (ISO 8601 or seconds since the epoch).
+     * If set, it is the release date (after componentReleaseDate).
+     */
+    @Parameter(defaultValue = "${project.build.outputTimestamp}")
+    private String outputTimestamp;
 
     @Parameter(defaultValue = "${project}", readonly = true)
     private MavenProject project;
@@ -140,11 +155,21 @@ public class ComponentDeploymentMojo extends AbstractMojo {
     }
 
     /**
-     * Release date = latest modification date of the files the component is made of:
-     * its folder in copyFromSourceBaseDir, the main sources and resources of the project jar and the pom.xml.
+     * Release date, in this order (the first one found wins):
+     * project.build.outputTimestamp, the date of the last git commit of the files the component is made of
+     * (its folder in copyFromSourceBaseDir, the main sources and resources of the project jar and the pom.xml),
+     * the latest modification date of these files. componentReleaseDate is checked before, the current date is the fallback.
      * Must run before the resources are copied, because copying sets new modification dates in the target.
      */
-    private void setupReleaseDateFromSources(ComponentUtil util) {
+    private void setupReleaseDate(ComponentUtil util) {
+        String date = util.setupReleaseDateFromOutputTimestamp(outputTimestamp);
+        if (date != null) {
+            getLog().info("Release date from project.build.outputTimestamp: " + date);
+            return;
+        }
+        if (releaseDateFromSources == false) {
+            return;
+        }
         List<File> sources = new ArrayList<File>();
         sources.add(new File(resolveProjectPath(copyFromSourceBaseDir), componentName));
         for (Object root : project.getCompileSourceRoots()) {
@@ -156,7 +181,14 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         if (project.getFile() != null) {
             sources.add(project.getFile());
         }
-        String date = util.setupReleaseDateFromSources(sources);
+        if (releaseDateFromGit) {
+            date = util.setupReleaseDateFromGit(project.getBasedir(), sources);
+            if (date != null) {
+                getLog().info("Release date from the last git commit of the sources: " + date);
+                return;
+            }
+        }
+        date = util.setupReleaseDateFromSources(sources);
         if (date != null) {
             getLog().info("Release date from the latest modified source file: " + date);
         } else {
@@ -186,9 +218,8 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         util.setComponentName(componentName);
         util.setComponentVersion(componentVersion);
         util.setComponentReleaseDate(componentReleaseDate);
-        if (addReleaseLabel && releaseDateFromSources
-                && (componentReleaseDate == null || componentReleaseDate.trim().isEmpty())) {
-            setupReleaseDateFromSources(util);
+        if (addReleaseLabel && (componentReleaseDate == null || componentReleaseDate.trim().isEmpty())) {
+            setupReleaseDate(util);
         }
         if (noJars == false) {
             getLog().info("Check dependencies and collect artifact jar files...");
