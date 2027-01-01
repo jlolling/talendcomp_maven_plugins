@@ -38,7 +38,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.dom4j.Attribute;
@@ -68,8 +67,8 @@ public class ComponentUtil {
 	private List<String> listMissingMessageProperties = new ArrayList<String>();
 	/** default of project.build.outputTimestamp in the super POM since Maven 3.10: not set by the project */
 	public static final String SUPER_POM_OUTPUT_TIMESTAMP = "1980-02-01T00:00:00Z";
-	private static final String ignoreFilePatternStr = ".svn|.git|.DS_Store|.class";
-	private Pattern ignoreFilePattern = null;
+	/** names of files and folders that are never copied and do not count for the release date (matched against the name only, not the path) */
+	private static final Pattern IGNORE_FILE_NAME_PATTERN = Pattern.compile("\\.svn|\\.git.*|\\.DS_Store|.*\\.class");
 	private String talendLibrariesGroupId = "org.talend.libraries";
 	private String talendLibrariesVersion = "6.0.0-SNAPSHOT";
 	private boolean useTalendLibrariesMavenLocation = true;
@@ -361,7 +360,7 @@ public class ComponentUtil {
 				if (path.startsWith("\"") && path.endsWith("\"") && path.length() > 1) {
 					path = path.substring(1, path.length() - 1);
 				}
-				if (path.toLowerCase().endsWith(".jar") == false && getIgnoreFilePattern().matcher(path).find() == false) {
+				if (path.toLowerCase().endsWith(".jar") == false && isIgnoredPath(path) == false) {
 					info("Uncommitted changes in the sources (e.g. " + path + "), the git commit date is not used.");
 					return null;
 				}
@@ -421,7 +420,7 @@ public class ComponentUtil {
 	}
 
 	private long findLatestModified(File file) {
-		if (file.exists() == false || getIgnoreFilePattern().matcher(file.getAbsolutePath()).find()) {
+		if (file.exists() == false || isIgnoredFileName(file.getName())) {
 			return 0;
 		}
 		if (file.isDirectory()) {
@@ -727,12 +726,7 @@ public class ComponentUtil {
 
 			@Override
 			public boolean accept(File pathname) {
-				Matcher m = getIgnoreFilePattern().matcher(pathname.getAbsolutePath());
-				if (m.find()) {
-					return false;
-				} else {
-					return true;
-				}
+				return isIgnoredFileName(pathname.getName()) == false;
 			}
 		});
 		// copy resources
@@ -812,11 +806,27 @@ public class ComponentUtil {
 		}
 	}
 
-	private Pattern getIgnoreFilePattern() {
-		if (ignoreFilePattern == null) {
-			ignoreFilePattern = Pattern.compile(ignoreFilePatternStr);
+	/**
+	 * @param name the name of a file or folder (without path)
+	 * @return true if it is .svn, .git (and .gitignore, .gitattributes ...), .DS_Store or a .class file
+	 */
+	public static boolean isIgnoredFileName(String name) {
+		return name != null && IGNORE_FILE_NAME_PATTERN.matcher(name).matches();
+	}
+
+	/**
+	 * @param path a relative path (separator / or \\)
+	 * @return true if one of its names is ignored (see {@link #isIgnoredFileName(String)})
+	 */
+	public static boolean isIgnoredPath(String path) {
+		if (path != null) {
+			for (String name : path.split("[/\\\\]")) {
+				if (isIgnoredFileName(name)) {
+					return true;
+				}
+			}
 		}
-		return ignoreFilePattern;
+		return false;
 	}
 
 	public String getTalendLibrariesGroupId() {

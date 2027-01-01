@@ -16,6 +16,7 @@
 package de.cimt.talendcomp.dev.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -89,6 +90,42 @@ public class TestComponentUtil {
 		assertEquals("20170106", util2.setupReleaseDateFromSources(Arrays.asList(compDir.toFile())));
 		// no files: no date
 		assertNull(new ComponentUtil().setupReleaseDateFromSources(Arrays.asList(new File("does-not-exist"))));
+	}
+
+	@Test
+	public void testIgnoredFileNames() throws Exception {
+		assertTrue(ComponentUtil.isIgnoredFileName(".svn"));
+		assertTrue(ComponentUtil.isIgnoredFileName(".git"));
+		assertTrue(ComponentUtil.isIgnoredFileName(".gitignore"));
+		assertTrue(ComponentUtil.isIgnoredFileName(".DS_Store"));
+		assertTrue(ComponentUtil.isIgnoredFileName("Dummy.class"));
+		// only the name counts, no regex wildcard for the dot
+		assertFalse(ComponentUtil.isIgnoredFileName("e2e-git"));
+		assertFalse(ComponentUtil.isIgnoredFileName("xclass"));
+		assertFalse(ComponentUtil.isIgnoredFileName("my.svn.txt"));
+		assertFalse(ComponentUtil.isIgnoredFileName("tTest_java.xml"));
+		assertTrue(ComponentUtil.isIgnoredPath("src/main/components/tTest/.DS_Store"));
+		assertTrue(ComponentUtil.isIgnoredPath("src\\main\\.svn\\entries"));
+		assertFalse(ComponentUtil.isIgnoredPath("e2e-git/xclass/tTest_java.xml"));
+	}
+
+	@Test
+	public void testCopyResourcesBelowFolderLikeIgnorePattern() throws Exception {
+		// folder names containing "git" or "class" must not exclude the component files
+		Path base = Paths.get("target/e2e-git/xclass").toAbsolutePath();
+		deleteRecursively(Paths.get("target/e2e-git"));
+		Path compDir = base.resolve("src/tTest");
+		Files.createDirectories(compDir);
+		Files.copy(TEST_COMPONENTS_DIR.resolve("tTest/tTest_java.xml"), compDir.resolve("tTest_java.xml"));
+		Files.write(compDir.resolve(".DS_Store"), new byte[] {1});
+		ComponentUtil util = new ComponentUtil();
+		util.setComponentName("tTest");
+		util.setComponentSourceBaseDir(base.resolve("src").toString());
+		util.setComponentBaseDir(base.resolve("target").toString());
+		assertEquals(1, util.copyResources());
+		assertTrue(Files.exists(base.resolve("target/tTest/tTest_java.xml")));
+		assertFalse(Files.exists(base.resolve("target/tTest/.DS_Store")));
+		assertTrue(new ComponentUtil().setupReleaseDateFromSources(Arrays.asList(compDir.toFile())) != null);
 	}
 
 	@Test
