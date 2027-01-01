@@ -198,10 +198,12 @@ public class ComponentDeploymentMojo extends AbstractMojo {
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
-        if (componentName == null) {
+        if (componentName == null || componentName.trim().isEmpty()) {
             throw new MojoFailureException("componentName is not set!");
         }
-        if (componentBaseDir == null) { // TODO: not sure but null is not possible because of default, or? How about exists?
+        // null if configured as empty element (the default does not apply then),
+        // a not existing folder is created in copyResources (which fails if it cannot be created)
+        if (componentBaseDir == null || componentBaseDir.trim().isEmpty()) {
             throw new MojoFailureException("componentBaseDir is not set!");
         }
         getLog().info("############ Setup component: " + componentName + " with base dir: " + componentBaseDir);
@@ -214,7 +216,8 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         if (baseDir.isAbsolute() == false) {
         	baseDir = new File(project.getBasedir(), componentBaseDir);
         }
-        util.setComponentBaseDir(componentBaseDir);
+        // a relative path is relative to the project, not to the current directory of the Maven process
+        util.setComponentBaseDir(baseDir.getAbsolutePath());
         util.setComponentName(componentName);
         util.setComponentVersion(componentVersion);
         util.setComponentReleaseDate(componentReleaseDate);
