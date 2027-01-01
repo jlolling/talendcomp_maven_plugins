@@ -11,7 +11,7 @@ The plugin performes for a talend component following tasks:
 * Setup the component version according to the project version
 * Checks the message properties (only the default) if all necessary message keys exist.
 * Checks the messages if the LONG_NAME property is present - needed to show a meaningful tool-tip for the component in the palette.
-* Checks the JET files for inconsistency of JET code marks (<% , %>) - per default this check is enabled
+* Checks the JET files for inconsistency of JET code marks (<% , %>) - per default this check is enabled. Before version 5.2.1 the check found no files if `copyFromSourceBaseDir` was a relative path (it looked into the parent folder of the component).
 * Can now setup the module maven location in the native maven way instead of the terrible org.talend.libraries maven location. Please set the tag useTalendLibrariesMavenLocation to false. It works since Talend version 8!
 
 ## Compatibility

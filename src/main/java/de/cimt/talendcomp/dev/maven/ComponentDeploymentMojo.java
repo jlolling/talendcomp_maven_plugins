@@ -371,14 +371,17 @@ public class ComponentDeploymentMojo extends AbstractMojo {
             }
         }
         if (checkJetFiles) {
-            File sourceDir = new File(copyFromSourceBaseDir, componentName);
-            if (sourceDir.isAbsolute() == false) {
-                sourceDir = new File(project.getBasedir().getAbsolutePath(), copyFromSourceBaseDir);
-            }
+            // the component folder: a relative copyFromSourceBaseDir is relative to the project
+            // (before 5.2.1 the component name was missing then and no JET file was checked)
+            File sourceDir = new File(resolveProjectPath(copyFromSourceBaseDir), componentName);
             getLog().info("Check JET files from component dir: " + sourceDir.getAbsolutePath());
         	JETFileChecker checker = new JETFileChecker(sourceDir.getAbsolutePath());
         	try {
         		File[] jetFiles = checker.listJetFiles();
+        		if (jetFiles == null || jetFiles.length == 0) {
+        			getLog().info("    no JET files found.");
+        			jetFiles = new File[0];
+        		}
         		for (File jetFile : jetFiles) {
         			getLog().info("    check file: " + jetFile);
         			String checkResult = checker.checkJetFile(jetFile);
