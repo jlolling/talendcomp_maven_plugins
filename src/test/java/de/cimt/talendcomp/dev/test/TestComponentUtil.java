@@ -22,7 +22,9 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -30,6 +32,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.stream.Stream;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -86,6 +89,100 @@ public class TestComponentUtil {
 		assertEquals("20170106", util2.setupReleaseDateFromSources(Arrays.asList(compDir.toFile())));
 		// no files: no date
 		assertNull(new ComponentUtil().setupReleaseDateFromSources(Arrays.asList(new File("does-not-exist"))));
+	}
+
+	@Test
+	public void testReleaseDateFromOutputTimestamp() throws Exception {
+		assertEquals("20261215", new ComponentUtil().setupReleaseDateFromOutputTimestamp("2026-12-15T10:00:00Z"));
+		// the date as written, independent of the time zone of the build machine
+		assertEquals("20261215", new ComponentUtil().setupReleaseDateFromOutputTimestamp("2026-12-15T23:30:00-05:00"));
+		assertEquals("20261215", new ComponentUtil().setupReleaseDateFromOutputTimestamp("2026-12-15T23:30:00"));
+		assertEquals("20261215", new ComponentUtil().setupReleaseDateFromOutputTimestamp("2026-12-15"));
+		long seconds = 1765000000L;
+		assertEquals(new SimpleDateFormat("yyyyMMdd").format(new java.util.Date(seconds * 1000L)),
+				new ComponentUtil().setupReleaseDateFromOutputTimestamp(String.valueOf(seconds)));
+		// not set, disabled (single character) or invalid
+		assertNull(new ComponentUtil().setupReleaseDateFromOutputTimestamp(null));
+		assertNull(new ComponentUtil().setupReleaseDateFromOutputTimestamp("1"));
+		// default of the super POM since Maven 3.10
+		assertNull(new ComponentUtil().setupReleaseDateFromOutputTimestamp("1980-02-01T00:00:00Z"));
+		assertNull(new ComponentUtil().setupReleaseDateFromOutputTimestamp("${git.commit.time}"));
+		// an explicit release date wins
+		ComponentUtil util = new ComponentUtil();
+		util.setComponentReleaseDate("20170106");
+		assertEquals("20170106", util.setupReleaseDateFromOutputTimestamp("2026-12-15T10:00:00Z"));
+	}
+
+	private static boolean gitAvailable() {
+		try {
+			return new ProcessBuilder("git", "--version").redirectErrorStream(true).start().waitFor() == 0;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private static void git(File dir, String... args) throws Exception {
+		List<String> command = new ArrayList<>(Arrays.asList("git", "-c", "user.name=test", "-c", "user.email=test@example.com",
+				"-c", "commit.gpgsign=false", "-c", "init.defaultBranch=master"));
+		command.addAll(Arrays.asList(args));
+		ProcessBuilder pb = new ProcessBuilder(command).directory(dir).redirectErrorStream(true);
+		pb.environment().put("GIT_AUTHOR_DATE", "2025-03-10T12:00:00");
+		pb.environment().put("GIT_COMMITTER_DATE", "2025-03-10T12:00:00");
+		Process p = pb.start();
+		String out = new String(p.getInputStream().readAllBytes());
+		assertEquals("git " + String.join(" ", args) + ": " + out, 0, p.waitFor());
+	}
+
+	@Test
+	public void testReleaseDateFromGit() throws Exception {
+		Assume.assumeTrue("git is not available", gitAvailable());
+		Path repo = Paths.get("target/git-test").toAbsolutePath();
+		deleteRecursively(repo);
+		Path compDir = repo.resolve("src/main/components/tTest");
+		Files.createDirectories(compDir);
+		Files.walk(TEST_COMPONENTS_DIR.resolve("tTest")).filter(Files::isRegularFile)
+				.forEach(p -> {
+					try {
+						Files.copy(p, compDir.resolve(p.getFileName()));
+					} catch (IOException e) {
+						throw new RuntimeException(e);
+					}
+				});
+		Path pom = repo.resolve("pom.xml");
+		Files.write(pom, "<project/>".getBytes());
+		File dir = repo.toFile();
+		git(dir, "init", "-q");
+		git(dir, "add", ".");
+		git(dir, "commit", "-q", "-m", "initial");
+		List<File> sources = Arrays.asList(compDir.toFile(), pom.toFile(), repo.resolve("src/main/java").toFile());
+		// the file dates are today (just written), the commit date counts
+		assertEquals("20250310", new ComponentUtil().setupReleaseDateFromGit(dir, sources));
+		// a generated jar (untracked) is no change
+		Files.write(compDir.resolve("some-lib.jar"), new byte[] {1});
+		assertEquals("20250310", new ComponentUtil().setupReleaseDateFromGit(dir, sources));
+		// an explicit release date wins
+		ComponentUtil util = new ComponentUtil();
+		util.setComponentReleaseDate("20170106");
+		assertEquals("20170106", util.setupReleaseDateFromGit(dir, sources));
+		// uncommitted changes: the commit date is too old
+		Files.write(pom, "<project></project>".getBytes());
+		assertNull(new ComponentUtil().setupReleaseDateFromGit(dir, sources));
+		// a new (untracked) source file too
+		git(dir, "checkout", "-q", "--", "pom.xml");
+		assertEquals("20250310", new ComponentUtil().setupReleaseDateFromGit(dir, sources));
+		Files.write(compDir.resolve("new.txt"), "x".getBytes());
+		assertNull(new ComponentUtil().setupReleaseDateFromGit(dir, sources));
+		// no git work tree
+		Path noRepo = Files.createTempDirectory("no-git");
+		try {
+			Path file = noRepo.resolve("pom.xml");
+			Files.write(file, "<project/>".getBytes());
+			assertNull(new ComponentUtil().setupReleaseDateFromGit(noRepo.toFile(), Arrays.asList(file.toFile())));
+		} finally {
+			deleteRecursively(noRepo);
+		}
+		// no existing sources
+		assertNull(new ComponentUtil().setupReleaseDateFromGit(dir, Arrays.asList(new File("does-not-exist"))));
 	}
 
 	@Test
