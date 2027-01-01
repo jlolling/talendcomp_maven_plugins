@@ -16,7 +16,8 @@ Every component project in the workspace uses it. A change in behavior affects a
 - `CompDependency.java`: entries of `compDependencies` (IMPORTs registered without shipping the jar).
 - Copying (`copyTree`, `cleanTarget`): recursive since 5.2.1. `cleanTarget` deletes symbolic links as links (never follows them) and only warns on files it cannot delete (locked in Studio). `copyResources` compares source and target canonically: if they are the same folder nothing is cleaned or copied.
 - `componentBaseDir` is resolved against the project base dir in the Mojo before it goes to `ComponentUtil` (since 5.2.1).
-- The Maven API comes from the old `maven-project` 2.2.1: `MavenProject.getCompileSourceRoots()` and `getResources()` return raw lists (cast elements to `String` / `org.apache.maven.model.Resource`).
+- The Maven API (`maven-core`, `maven-plugin-api`, version property `maven.api.version`, 3.9.9) has scope `provided`: the running Maven supplies it, the plugin ships only dom4j, jaxen and plexus-utils (since 5.2.1; before, `maven-project` 2.2.1 and an unused `maven-deploy-plugin` dependency pulled 25 runtime dependencies). The maven-plugin-plugin derives `requiredMavenVersion` from it (3.9.9, as in 5.2).
+- Javadoc: `doclint` is `all,-missing` (no warnings for members without comment); other doclint problems still warn.
 
 ## Release date
 

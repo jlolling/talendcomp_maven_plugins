@@ -178,11 +178,11 @@ public class ComponentDeploymentMojo extends AbstractMojo {
         }
         List<File> sources = new ArrayList<File>();
         sources.add(new File(resolveProjectPath(copyFromSourceBaseDir), componentName));
-        for (Object root : project.getCompileSourceRoots()) {
-            sources.add(resolveProjectPath(String.valueOf(root)));
+        for (String root : project.getCompileSourceRoots()) {
+            sources.add(resolveProjectPath(root));
         }
-        for (Object res : project.getResources()) {
-            sources.add(resolveProjectPath(((Resource) res).getDirectory()));
+        for (Resource res : project.getResources()) {
+            sources.add(resolveProjectPath(res.getDirectory()));
         }
         if (project.getFile() != null) {
             sources.add(project.getFile());
